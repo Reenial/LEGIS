@@ -123,6 +123,22 @@ async function findByAuthor(userId) {
   throw new Error('Not implemented: itemsRepository.findByAuthor');
 }
 
+async function findOwnItems(userId) {
+  const result = await pool.query(
+    `SELECT ${PUBLIC_COLUMNS},
+            i.hidden_detail AS "hiddenDetail"
+     FROM items i
+     JOIN categories c ON c.id = i.category_id
+     JOIN locations l ON l.id = i.location_id
+     WHERE i.user_id = $1
+       AND i.removed_at IS NULL
+     ORDER BY i.created_at DESC`,
+    [userId],
+  );
+
+  return result.rows;
+}
+
 // TODO: SELECT from items_public
 async function findPublicById(itemId) {
   throw new Error('Not implemented: itemsRepository.findPublicById');
@@ -233,6 +249,7 @@ module.exports = {
   buildWhere, // exported for tests
   search,
   findByAuthor,
+  findOwnItems,
   findPublicById,
   findById,
   findOwnById,

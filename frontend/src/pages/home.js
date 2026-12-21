@@ -1,34 +1,10 @@
 // Posts (UC-001): search, category filter and the newest public posts from GET /api/items.
 import { items as itemsApi, lookups } from '../api/endpoints.js';
 import { escapeHtml } from '../utils/escapeHtml.js';
+import { itemCard } from '../components/itemCard.js';
 
 const PAGE_SIZE = 20;
 const SEARCH_DELAY_MS = 300;
-
-const TYPE_LABELS = { lost: 'Lost', found: 'Found' };
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-// dateFoundLost is a plain YYYY-MM-DD date (no time zone), so it is formatted by hand
-function formatWhen(item) {
-  const [y, m, d] = item.dateFoundLost.split('-').map(Number);
-  let text = `${d} ${MONTHS[m - 1]} ${y}`;
-  if (item.timeFrom) text += `, ${item.timeFrom}${item.timeTo ? `–${item.timeTo}` : ''}`;
-  return text;
-}
-
-function itemHtml(item) {
-  return `
-    <a class="item" href="#/items/${Number(item.id)}">
-      <div>
-        <h3>${TYPE_LABELS[item.type] ?? escapeHtml(item.type)}</h3>
-        <h3>${escapeHtml(item.title)}</h3>
-        <p>Category: ${escapeHtml(item.category?.name)}</p>
-        <p>Location: ${escapeHtml(item.location?.name || 'not specified')}</p>
-        <p>When: ${formatWhen(item)}</p>
-      </div>
-    </a>`;
-}
 
 export function render(container) {
   container.innerHTML = `
@@ -76,7 +52,7 @@ export function render(container) {
     try {
       const page = await itemsApi.list({ ...filters, limit: PAGE_SIZE, offset });
       if (id !== requestId) return;
-      const html = page.items.map(itemHtml).join('');
+      const html = page.items.map(itemCard).join('');
       if (append) listEl.insertAdjacentHTML('beforeend', html);
       else listEl.innerHTML = html;
       offset += page.items.length;

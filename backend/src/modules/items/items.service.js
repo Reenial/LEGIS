@@ -19,9 +19,8 @@ async function searchPublicItems(query) {
   };
 }
 
-// TODO: Return the user's own posts, including hidden_detail and handed-over posts
 async function listOwnItems(userId) {
-  throw new Error('Not implemented: items.listOwnItems');
+  return itemsRepository.findOwnItems(userId);
 }
 
 // TODO: Return public fields only; 404 if removed

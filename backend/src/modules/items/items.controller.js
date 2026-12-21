@@ -10,7 +10,10 @@ async function listItems(req, res) {
 }
 
 // GET /api/me/items
-const listMyItems = notImplemented('UC-005', 'Signed-in user\'s own posts (entry point for edit, remove and matches)');
+async function listMyItems(req, res) {
+  const items = await itemsService.listOwnItems(req.session.user.id);
+  res.json(items);
+}
 
 // GET /api/items/:itemId
 const getItem = notImplemented('UC-002', 'Public post details (never hidden_detail)');

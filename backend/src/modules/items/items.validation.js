@@ -206,4 +206,73 @@ function parseNewItem(body, { today = todayInZagreb() } = {}) {
   };
 }
 
+function parseItemPatch(body, { today = todayInZagreb() } = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new HttpError(400, 'Request body must be a JSON object');
+  }
+
+  const hasOwn = (key) => Object.prototype.hasOwnProperty.call(body, key);
+  const errors = {};
+  const patch = {};
+
+  if (hasOwn('title')) {
+    patch.title = requiredText(body, 'title', MAX_TITLE, errors);
+  }
+  if (hasOwn('description')) {
+    patch.description = requiredText(body, 'description', MAX_DESCRIPTION, errors);
+  }
+  if (hasOwn('categoryId')) {
+    if (!isPositiveInt(body.categoryId)) errors.categoryId = 'Select a category';
+    else patch.categoryId = body.categoryId;
+  }
+
+  if (hasOwn('dateFoundLost')) {
+    const { dateFoundLost } = body;
+    if (isBlank(dateFoundLost)) errors.dateFoundLost = 'Required';
+    else if (typeof dateFoundLost !== 'string' || !isValidDate(dateFoundLost)) {
+      errors.dateFoundLost = 'Date in YYYY-MM-DD format';
+    } else if (dateFoundLost > today) {
+      errors.dateFoundLost = 'The date cannot be in the future';
+    } else {
+      patch.dateFoundLost = dateFoundLost;
+    }
+  }
+
+  if (hasOwn('timeFrom') || hasOwn('timeTo')) {
+    const timeFrom = isBlank(body.timeFrom) ? null : body.timeFrom;
+    const timeTo = isBlank(body.timeTo) ? null : body.timeTo;
+    if (timeFrom !== null && (typeof timeFrom !== 'string' || !TIME_RE.test(timeFrom))) {
+      errors.timeFrom = 'Time in HH:MM format';
+    }
+    if (timeTo !== null && (typeof timeTo !== 'string' || !TIME_RE.test(timeTo))) {
+      errors.timeTo = 'Time in HH:MM format';
+    }
+    if (!errors.timeFrom && !errors.timeTo) {
+      patch.timeFrom = timeFrom;
+      patch.timeTo = timeTo;
+    }
+  }
+
+  if (hasOwn('hiddenDetail')) {
+    patch.hiddenDetail = optionalText(body.hiddenDetail, 'hiddenDetail', MAX_HIDDEN_DETAIL, errors);
+  }
+  if (hasOwn('imageUrl')) {
+    patch.imageUrl = parseImageUrl(body.imageUrl, errors);
+  }
+  if (hasOwn('location')) {
+    patch.location = parseLocation(body.location, errors);
+  }
+  if (hasOwn('keywords')) {
+    patch.keywords = parseKeywords(body.keywords, errors);
+  }
+
+  if (Object.keys(errors).length > 0) {
+    throw new HttpError(400, 'Invalid post data', errors);
+  }
+
+  return patch;
+}
+
+module.exports = { parseNewItem, parseItemPatch };
+
 module.exports = { parseNewItem };

@@ -218,9 +218,62 @@ async function insert(client, item) {
   return result.rows[0].id;
 }
 
-// TODO: UPDATE items
-async function update(itemId, fields) {
-  throw new Error('Not implemented: itemsRepository.update');
+// TODO: UPDATE items -- DONE
+// Internal metadata for ownership checks and transactions (never returned directly to clients).
+async function findMetaById(itemId, db = pool) {
+  const result = await db.query(
+    `SELECT id,
+            user_id AS "userId",
+            location_id AS "locationId",
+            removed_at AS "removedAt"
+     FROM items
+     WHERE id = $1`,
+    [itemId],
+  );
+  return result.rows[0] || null;
+}
+
+async function updateLocation(client, locationId, location) {
+  await client.query(
+    'UPDATE locations SET name = $1, latitude = $2, longitude = $3 WHERE id = $4',
+    [location.name, location.latitude, location.longitude, locationId],
+  );
+}
+
+// Updates only the whitelisted fields present in `fields`.
+async function update(client, itemId, fields) {
+  const columnMap = {
+    title: 'title',
+    description: 'description',
+    categoryId: 'category_id',
+    dateFoundLost: 'date_found_lost',
+    timeFrom: 'time_from',
+    timeTo: 'time_to',
+    hiddenDetail: 'hidden_detail',
+    imageUrl: 'image_url',
+  };
+
+  const sets = [];
+  const params = [];
+
+  Object.entries(columnMap).forEach(([key, col]) => {
+    if (Object.prototype.hasOwnProperty.call(fields, key)) {
+      params.push(fields[key]);
+      sets.push(`${col} = $${params.length}`);
+    }
+  });
+
+  sets.push('updated_at = NOW()');
+  params.push(itemId);
+
+  const result = await client.query(
+    `UPDATE items
+     SET ${sets.join(', ')}
+     WHERE id = $${params.length} AND removed_at IS NULL
+     RETURNING id`,
+    params,
+  );
+  return result.rowCount > 0;
 }
 
 // TODO: UPDATE items SET removed_at, removed_by
@@ -253,10 +306,12 @@ module.exports = {
   findPublicById,
   findById,
   findOwnById,
+  findMetaById,
   categoryExists,
   findAllKeywordKindIds,
   findKeywordsByIds,
   insertLocation,
+  updateLocation,
   insert,
   update,
   markRemoved,

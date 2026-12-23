@@ -275,4 +275,3 @@ function parseItemPatch(body, { today = todayInZagreb() } = {}) {
 
 module.exports = { parseNewItem, parseItemPatch };
 
-module.exports = { parseNewItem };

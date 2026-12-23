@@ -4,7 +4,7 @@ const HttpError = require('../../utils/HttpError');
 const withTransaction = require('../../db/transaction');
 const itemsRepository = require('./items.repository');
 const { parseItemFilters } = require('./items.filters');
-const { parseNewItem } = require('./items.validation');
+const { parseNewItem, parseItemPatch } = require('./items.validation');
 
 // UC-001: public post list with search, filters and pagination.
 // `query` is the raw request query string; invalid values throw HttpError 400.
@@ -79,8 +79,66 @@ async function createItem(userId, body) {
 }
 
 // TODO: Check authorship, validate, update
-async function updateItem(userId, itemId, data) {
-  throw new Error('Not implemented: items.updateItem');
+// UC-005 / F-006: author edits their own post.
+// Checks id format, existence and authorship before modifying anything.
+async function updateItem(userId, itemId, body) {
+  const id = Number(itemId);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new HttpError(400, 'Invalid item id');
+  }
+
+  const meta = await itemsRepository.findMetaById(id);
+  if (!meta || meta.removedAt !== null) {
+    throw new HttpError(404, 'Post not found');
+  }
+  if (meta.userId !== userId) {
+    throw new HttpError(403, 'Forbidden');
+  }
+
+  const patch = parseItemPatch(body);
+
+  return withTransaction(async (client) => {
+    if (patch.categoryId !== undefined) {
+      const categoryOk = await itemsRepository.categoryExists(patch.categoryId, client);
+      if (!categoryOk) {
+        throw new HttpError(400, 'Invalid post data', { categoryId: 'Unknown category' });
+      }
+    }
+
+    if (patch.keywords !== undefined) {
+      const [kindIds, foundKeywords] = await Promise.all([
+        itemsRepository.findAllKeywordKindIds(client),
+        itemsRepository.findKeywordsByIds(
+          patch.keywords.filter((k) => k.keywordId !== null).map((k) => k.keywordId),
+          client,
+        ),
+      ]);
+
+      const errors = {};
+      const kindOfKeyword = new Map(foundKeywords.map((k) => [k.id, k.kindId]));
+      patch.keywords.forEach((k, index) => {
+        if (!kindIds.includes(k.kindId)) errors[`keywords[${index}]`] = 'Unknown keyword kind';
+        else if (k.keywordId !== null && kindOfKeyword.get(k.keywordId) !== k.kindId) {
+          errors[`keywords[${index}]`] = 'Keyword does not belong to this keyword kind';
+        }
+      });
+
+      if (Object.keys(errors).length > 0) {
+        throw new HttpError(400, 'Invalid post data', errors);
+      }
+
+      await itemsRepository.replaceKeywords(client, id, patch.keywords);
+    }
+
+    if (patch.location !== undefined) {
+      await itemsRepository.updateLocation(client, meta.locationId, patch.location);
+    }
+
+    const updated = await itemsRepository.update(client, id, patch);
+    if (!updated) throw new HttpError(404, 'Post not found');
+
+    return itemsRepository.findOwnById(id, client);
+  });
 }
 
 // TODO: Check authorship, set removed_at and removed_by

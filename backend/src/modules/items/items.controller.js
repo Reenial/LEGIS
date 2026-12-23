@@ -25,7 +25,10 @@ async function createItem(req, res) {
 }
 
 // PATCH /api/items/:itemId
-const updateItem = notImplemented('UC-005', 'Author edits own post');
+async function updateItem(req, res) {
+  const item = await itemsService.updateItem(req.session.user.id, req.params.itemId, req.body);
+  res.json(item);
+}
 
 // DELETE /api/items/:itemId
 const removeItem = notImplemented('UC-006', 'Author removes own post from public view (sets removed_at)');
